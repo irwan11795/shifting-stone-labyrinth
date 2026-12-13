@@ -1,7 +1,7 @@
 // SHIFTING STONE LABYRINTH — walls move every 8 steps, 20 mazes, rotating gates, timed runs.
 // Top-down parchment maze: full maze visible, exit marked, map fills %, rival KORVAK races you.
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
-const W=1536,H=960,COLS=25,ROWS=17,CW=43,CH=42,OX=24,OY=108;
+const W=1536,H=960,COLS=25,ROWS=17,CW=36,CH=42,OX=208,OY=108;
 const params=new URLSearchParams(location.search),shot=params.get('shot');
 function rng(seed){let s=seed>>>0||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 const MAZES=Array.from({length:20},(_,i)=>({name:['Sun Court','Broken Arcade','Twin Wells','Amber Steps','Cracked Dome','Gate Market','Stone Choir','Dry Canal','Pillar Yard','Sunken Forum','Ochre Vault','Bell Court','Mosaic Deep','Granite Throat','Cistern Row','Kings Walk','Dust Library','Iron Garden','Last Arcade','Dawn Throne'][i],par:75+i*7,seed:1337+i*7919}));
@@ -14,7 +14,7 @@ function gen(lv){
  // extra loops so shifting never seals the run
  for(let i=0;i<26;i++){const x=1+Math.floor(r()*(COLS-2)),y=1+Math.floor(r()*(ROWS-2));if((x+y)%2===1)grid[y][x]=0}
  exit={x:23,y:15};player={x:1,y:1};rival={x:1,y:15};grid[15][23]=0;grid[15][1]=0;
- const floors=[];for(let y=1;y<ROWS-1;y++)for(let x=1;x<COLS-1;x++)if(!grid[y][x]&&(Math.abs(x-1)+Math.abs(y-1)>6))floors.push([x,y]);
+ const floors=[];for(let y=1;y<ROWS-1;y++)for(let x=1;x<COLS-1;x++)if(!grid[y][x]&&(Math.abs(x-1)+Math.abs(y-1)>6)&&!(x===23&&y===15)&&!(x===1&&y===15))floors.push([x,y]);
  const pick=n=>{const a=[];while(a.length<n&&floors.length)a.push(floors.splice(Math.floor(r()*floors.length),1)[0]);return a};
  shards=pick(9).map(([x,y])=>({x,y,got:false}));
  gates=[];shifts=[];
@@ -80,11 +80,31 @@ function draw(){
  // exit dawn door
  const ex=OX+exit.x*CW,ey=OY+exit.y*CH;rr(ex-4,ey-10,CW+8,CH+14,9,'#f39c12','#7a3b12');
  txt('EXIT',ex+CW/2,ey-2,16,'#5a2405','center');txt('☀',ex+CW/2,ey+20,26,'#fff','center');
- // rival + player big heroes
- hero(rival.x,rival.y,'#922b21','#f5b041','K');txt('KORVAK',OX+rival.x*CW+CW/2,OY+rival.y*CH-14,15,'#922b21','center');
- hero(player.x,player.y,'#1a5276','#f7d774','YOU');txt('YOU',OX+player.x*CW+CW/2,OY+player.y*CH-14,15,'#1a5276','center');
+ // rival + player BIG heroes with name pills (readable at 768x480 thumbnail)
+ hero(rival.x,rival.y,'#922b21','#f5b041','K');namePill(rival.x,rival.y,'KORVAK','#922b21');
+ hero(player.x,player.y,'#1a5276','#f7d774','YOU');namePill(player.x,player.y,'YOU','#1a5276');
+ // LEFT PANEL — rival watch + gates + legend (HUD 4th side)
+ const rivalDist0=bfs(rival.x,rival.y,exit.x,exit.y).length-1,myDist0=path.length-1;
+ const gatesOpen=gates.filter(g=>(g.phase===0)===gateOpen).length;
+ rr(16,108,176,720,16,'#fff3cf','#7a3b12');
+ txt('RIVAL WATCH',104,136,21,'#922b21','center');
+ rr(28,152,152,150,12,'#fdebd0','#c0392b');
+ portrait(104,196,'#922b21','#f5b041');
+ txt('KORVAK',104,244,26,'#922b21','center');txt('racing to EXIT',104,272,16,'#8a4a12','center');
+ txt(rivalDist0+' tiles',104,332,34,'#922b21','center');txt('KORVAK to EXIT',104,362,15,'#8a4a12','center');
+ txt(myDist0+' tiles',104,404,34,'#1a5276','center');txt('YOU to EXIT',104,434,15,'#8a4a12','center');
+ rr(28,452,152,44,10,myDist0<rivalDist0?'#27ae60':'#c0392b','#3a2410');
+ txt(myDist0<rivalDist0?'YOU LEAD ✓':'BEHIND!',104,475,22,'#fff','center');
+ txt('ROTATING GATES',104,528,18,'#5a2405','center');
+ txt(gatesOpen+' OPEN · '+(gates.length-gatesOpen)+' SHUT',104,556,19,gatesOpen?'#145a32':'#922b21','center');
+ txt('phase '+(gateOpen?'A':'B')+' · flip in '+shiftIn,104,582,16,'#8a4a12','center');
+ txt('SHARDS '+(shards.filter(s=>s.got).length)+' / 9',104,622,21,'#5a2405','center');
+ txt('COMBO x'+combo,104,650,21,'#5a2405','center');
+ txt('LEGEND',104,692,17,'#8a4a12','center');
+ txt('◆ sun shard',104,720,16,'#3a2410','center');txt('⇄ shift block',104,746,16,'#3a2410','center');
+ txt('☀ EXIT door',104,772,16,'#3a2410','center');txt('— your trail',104,798,16,'#3a2410','center');
  // centre moment banner
- if(msgT>0){rr(300,392,620,74,16,'rgba(90,36,5,.93)','#f7d774');txt(msg,610,430,38,'#ffe9a8','center')}
+ if(msgT>0){rr(348,392,620,74,16,'rgba(90,36,5,.93)','#f7d774');txt(msg,658,430,38,'#ffe9a8','center')}
  // RIGHT PANEL
  const rx=1128;rr(rx,108,384,720,16,'#fff3cf','#7a3b12');
  txt('MAZE '+(level+1)+' — '+m.name.toUpperCase(),rx+20,140,24,'#5a2405');
@@ -106,12 +126,18 @@ function draw(){
  txt('TIME '+fmt(timeLeft)+' / PAR '+fmt(m.par),1180,878,28,timeLeft<15?'#c0392b':'#5a2405');
  txt(won?'MAZE CLEAR — press N':'Beat KORVAK to the dawn door!',1180,914,19,'#8a4a12');
 }
+function portrait(px,py,body,trim){
+ ctx.fillStyle=body;ctx.strokeStyle='#2b1605';ctx.lineWidth=4;ctx.beginPath();ctx.arc(px,py-12,22,0,7);ctx.fill();ctx.stroke();
+ rr(px-24,py+6,48,28,10,body,'#2b1605');ctx.fillStyle=trim;ctx.fillRect(px-24,py+14,48,8);
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px-8,py-15,5,0,7);ctx.arc(px+8,py-15,5,0,7);ctx.fill();
+ ctx.fillStyle='#2b1605';ctx.beginPath();ctx.arc(px-8,py-15,2.6,0,7);ctx.arc(px+8,py-15,2.6,0,7);ctx.fill()}
 function hero(x,y,body,trim,label){const px=OX+x*CW+CW/2,py=OY+y*CH+CH/2;
- ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(px,py+17,17,6,0,0,7);ctx.fill();
- ctx.fillStyle=body;ctx.strokeStyle='#2b1605';ctx.lineWidth=3;ctx.beginPath();ctx.arc(px,py-8,14,0,7);ctx.fill();ctx.stroke();
- rr(px-15,py+2,30,20,8,body,'#2b1605');ctx.fillStyle=trim;ctx.fillRect(px-15,py+8,30,6);
- ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px-5,py-10,3.4,0,7);ctx.arc(px+5,py-10,3.4,0,7);ctx.fill();
- ctx.fillStyle='#2b1605';ctx.beginPath();ctx.arc(px-5,py-10,1.7,0,7);ctx.arc(px+5,py-10,1.7,0,7);ctx.fill()}
+ // glow ring so the hero pops at thumbnail size
+ ctx.strokeStyle=trim;ctx.lineWidth=5;ctx.beginPath();ctx.arc(px,py,27,0,7);ctx.stroke();
+ ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(px,py+26,24,8,0,0,7);ctx.fill();
+ portrait(px,py,body,trim)}
+function namePill(x,y,label,color){const px=OX+x*CW+CW/2,py=OY+y*CH-16,w=label.length*13+22;
+ rr(px-w/2,py-15,w,30,15,color,'#fff3cf');txt(label,px,py+1,19,'#fff','center')}
 // staging: frame 1 is a live crisis, never a title screen
 gen(level);
 function stage(kind){
